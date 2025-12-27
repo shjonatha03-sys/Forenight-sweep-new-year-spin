@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forenight Sweep 🎆</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:Montserrat,system-ui;
+  background:radial-gradient(circle at top,#16002b,#03000a 70%);
+  color:#fff;
+  text-align:center;
+  overflow:hidden;
+}
+
+h1{
+  font-family:"Bebas Neue";
+  font-size:52px;
+  letter-spacing:2px;
+  margin-top:16px;
+  color:#ffd36a;
+  text-shadow:0 0 24px gold;
+}
+
+.sub{
+  display:inline-block;
+  padding:8px 18px;
+  border-radius:22px;
+  background:rgba(255,255,255,.08);
+  font-weight:900;
+  margin:8px 0 12px;
+}
+
+.container{
+  background:rgba(0,0,0,.65);
+  margin:12px;
+  padding:16px;
+  border-radius:26px;
+  box-shadow:0 0 40px rgba(255,215,0,.25);
+  position:relative;
+  z-index:2;
+}
+
+.wheel-box{
+  position:relative;
+  width:90vw;
+  max-width:420px;
+  aspect-ratio:1;
+  margin:10px auto;
+}
+
+#wheelWrap{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  will-change:transform;
+  transform:rotate(0deg);
+}
+
+canvas{
+  width:100%;
+  height:100%;
+  border-radius:50%;
+  display:block;
+}
+
+.pointer{
+  position:absolute;
+  top:-12px;left:50%;
+  transform:translateX(-50%);
+  width:0;height:0;
+  border-left:18px solid transparent;
+  border-right:18px solid transparent;
+  border-bottom:36px solid #ffd36a;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,.75));
+  z-index:5;
+}
+
+button{
+  width:100%;
+  padding:14px;
+  font-size:20px;
+  font-weight:900;
+  border:none;
+  border-radius:18px;
+  background:linear-gradient(90deg,#ffd36a,#9d4dff,#4dc9ff);
+  color:#000;
+  cursor:pointer;
+  margin-top:10px;
+}
+
+button:disabled{opacity:.55;cursor:not-allowed}
+
+.result-box{
+  margin-top:12px;
+  padding:14px;
+  border-radius:18px;
+  background:rgba(255,255,255,.08);
+  font-weight:900;
+  color:#ffd36a;
+  min-height:54px;
+}
+
+#fx{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:50;
+}
+.spark{
+  position:absolute;
+  width:8px;height:8px;
+  border-radius:50%;
+  opacity:1;
+  animation:boom 1.4s ease-out forwards;
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,.65));
+}
+@keyframes boom{
+  to{ transform:translate(var(--x),var(--y)) scale(0.9); opacity:0; }
+}
+
+/* NAME MODAL */
+.modal{
+  position:fixed; inset:0;
+  background:rgba(0,0,0,.82);
+  display:flex; align-items:center; justify-content:center;
+  padding:16px;
+  z-index:80;
+}
+.modalBox{
+  width:min(460px,94vw);
+  background:rgba(0,0,0,.78);
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:22px;
+  padding:16px;
+  text-align:center;
+  box-shadow: 0 26px 70px rgba(0,0,0,.65);
+}
+.modalBox h2{
+  font-family:"Bebas Neue";
+  margin:0 0 10px;
+  color:#ffd36a;
+  letter-spacing:1px;
+  text-shadow:0 0 18px rgba(255,211,106,.7);
+  font-size:40px;
+}
+.modalBox input{
+  width:100%;
+  padding:14px 14px;
+  border-radius:16px;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.06);
+  color:#fff;
+  font-weight:900;
+  outline:none;
+  font-size:16px;
+  margin-bottom:10px;
+}
+.small{
+  margin-top:10px;
+  font-size:13px;
+  opacity:.9;
+  line-height:1.35;
+}
+.small b{color:#ffd36a}
+</style>
+</head>
+
+<body>
+
+<div class="modal" id="nameModal">
+  <div class="modalBox">
+    <h2>FORENIGHT SWEEP 🎆</h2>
+    <input id="nameInput" maxlength="18" placeholder="Enter your name..." />
+    <button id="nameGo">START</button>
+    <div class="small">You get <b>2 spins</b> every <b>12 hours</b>.</div>
+  </div>
+</div>
+
+<h1>FORENIGHT SWEEP</h1>
+<div class="sub">🎆 NEW YEAR SPECIAL SPIN 🎆</div>
+
+<div class="container">
+  <div class="wheel-box">
+    <div class="pointer"></div>
+
+    <div id="wheelWrap">
+      <canvas id="wheel" width="900" height="900"></canvas>
+    </div>
+  </div>
+
+  <button id="spinBtn" disabled>SPIN 🎉</button>
+
+  <div class="result-box" id="result">ENTER YOUR NAME TO START</div>
+</div>
+
+<div id="fx"></div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const SPIN_TIME_MS = 20000; // 20 sec spin
+  const MAX_SPINS = 2;        // 2 spins allowed
+  const RESET_HOURS = 12;     // resets every 12 hours
+
+  // Removed "70% bonus"
+  const ITEMS = [
+    { t:"100% Sign Up Bonus",          c:"#ffd36a" },
+    { t:"110% Referral Bonus",         c:"#9d4dff" },
+    { t:"50% Bonus on 2nd Deposit",    c:"#4dc9ff" },
+    { t:"60% Cash Back",              c:"#7cff4d" },
+    { t:"$5 Freeplay + Deposit Bonus", c:"#ff914d" }
+  ];
+
+  const wheel = document.getElementById("wheel");
+  const ctx = wheel.getContext("2d");
+  const wheelWrap = document.getElementById("wheelWrap");
+
+  const spinBtn = document.getElementById("spinBtn");
+  const resultEl = document.getElementById("result");
+
+  const nameModal = document.getElementById("nameModal");
+  const nameInput = document.getElementById("nameInput");
+  const nameGo = document.getElementById("nameGo");
+
+  const fx = document.getElementById("fx");
+
+  const N = ITEMS.length;
+  const sliceDeg = 360 / N;
+  const POINTER_DEG = 270; // pointer at top
+
+  let currentDeg = 0;
+  let spinning = false;
+  let playerName = "";
+
+  // ---------- Spin limit: 2 spins per 12 hours ----------
+  function spinKey(){
+    // Make it per-name (so each player has their own limit on this device)
+    return "forenight_spin_" + (playerName ? playerName.toLowerCase() : "guest");
+  }
+
+  let spinData = { count: 0, resetAt: Date.now() + RESET_HOURS*60*60*1000 };
+
+  function loadSpinData(){
+    const raw = localStorage.getItem(spinKey());
+    if (raw) {
+      try { spinData = JSON.parse(raw); } catch { /* ignore */ }
+    }
+    if (!spinData || typeof spinData.count !== "number" || typeof spinData.resetAt !== "number") {
+      spinData = { count: 0, resetAt: Date.now() + RESET_HOURS*60*60*1000 };
+    }
+
+    const now = Date.now();
+    if (now > spinData.resetAt) {
+      spinData = { count: 0, resetAt: now + RESET_HOURS*60*60*1000 };
+      localStorage.setItem(spinKey(), JSON.stringify(spinData));
+    }
+  }
+
+  function saveSpinData(){
+    localStorage.setItem(spinKey(), JSON.stringify(spinData));
+  }
+
+  function timeLeftText(ms){
+    const total = Math.max(0, ms);
+    const h = Math.floor(total / (1000*60*60));
+    const m = Math.floor((total % (1000*60*60)) / (1000*60));
+    const s = Math.floor((total % (1000*60)) / 1000);
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+  }
+
+  function updateSpinStatus(){
+    if (!playerName) {
+      spinBtn.disabled = true;
+      return;
+    }
+    const now = Date.now();
+    if (now > spinData.resetAt) {
+      spinData = { count: 0, resetAt: now + RESET_HOURS*60*60*1000 };
+      saveSpinData();
+    }
+    if (spinData.count >= MAX_SPINS) {
+      spinBtn.disabled = true;
+      const left = timeLeftText(spinData.resetAt - now);
+      resultEl.textContent = `⏳ NO SPINS LEFT — RESET IN ${left}`;
+    } else {
+      spinBtn.disabled = false;
+      const left = timeLeftText(spinData.resetAt - now);
+      resultEl.textContent = `READY TO SPIN — ${MAX_SPINS - spinData.count} SPIN(S) LEFT • RESET IN ${left}`;
+    }
+  }
+
+  setInterval(() => { if (playerName && !spinning) updateSpinStatus(); }, 1000);
+
+  // ---------- Wheel drawing ----------
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+    const words = text.split(" ");
+    let line = "";
+    const lines = [];
+    for (let i=0;i<words.length;i++){
+      const test = line + words[i] + " ";
+      if (ctx.measureText(test).width > maxWidth && i>0){
+        lines.push(line.trim());
+        line = words[i] + " ";
+      } else line = test;
+    }
+    lines.push(line.trim());
+    const total = lines.length * lineHeight;
+    let yy = y - total/2 + lineHeight/2;
+    for (const l of lines){
+      ctx.fillText(l, x, yy);
+      yy += lineHeight;
+    }
+  }
+
+  function drawWheel(){
+    const w = wheel.width, h = wheel.height;
+    const cx = w/2, cy = h/2;
+    const r = Math.min(cx,cy) * 0.92;
+
+    ctx.clearRect(0,0,w,h);
+    ctx.save();
+    ctx.translate(cx,cy);
+
+    for (let i=0;i<N;i++){
+      const start = (i * 2*Math.PI) / N;
+      const end = start + (2*Math.PI)/N;
+
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,r,start,end);
+      ctx.closePath();
+      ctx.fillStyle = ITEMS[i].c;
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.78)";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.rotate(start + (end-start)/2);
+
+      const text = ITEMS[i].t;
+      let fontSize = 34;
+      if (text.length > 22) fontSize = 28;
+      if (text.length > 32) fontSize = 24;
+
+      ctx.font = `900 ${fontSize}px Montserrat, system-ui`;
+      ctx.fillStyle = "rgba(0,0,0,0.92)";
+      ctx.textAlign = "center";
+      ctx.shadowColor = "rgba(255,255,255,0.25)";
+      ctx.shadowBlur = 14;
+
+      const textRadius = r * 0.62;
+      const maxWidth = r * 0.62;
+      wrapText(ctx, text, textRadius, 0, maxWidth, fontSize + 6);
+
+      ctx.restore();
+    }
+
+    // center cap
+    ctx.beginPath();
+    ctx.arc(0,0,r*0.18,0,Math.PI*2);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fill();
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = "rgba(255,255,255,0.34)";
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(255,242,181,0.98)";
+    ctx.font = "1000 40px Montserrat, system-ui";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(255,211,106,0.70)";
+    ctx.shadowBlur = 20;
+    ctx.fillText("SPIN", 0, 14);
+
+    ctx.restore();
+  }
+
+  // pointer landing calc
+  function getLandedIndex(){
+    const local = ((POINTER_DEG - currentDeg) % 360 + 360) % 360;
+    return Math.floor(local / sliceDeg);
+  }
+
+  // fireworks on win
+  function fireworksBoom(count=220){
+    for(let i=0;i<count;i++){
+      const s = document.createElement("div");
+      s.className = "spark";
+      s.style.left = "50%";
+      s.style.top = "45%";
+      s.style.background = ITEMS[i % ITEMS.length].c;
+      const dx = (Math.random()*2-1) * 420;
+      const dy = (Math.random()*2-1) * 420;
+      s.style.setProperty("--x", dx + "px");
+      s.style.setProperty("--y", dy + "px");
+      fx.appendChild(s);
+      setTimeout(()=>s.remove(), 1500);
+    }
+  }
+
+  function spin(){
+    if (spinning) return;
+    if (!playerName){
+      resultEl.textContent = "ENTER YOUR NAME FIRST";
+      return;
+    }
+
+    loadSpinData();
+    if (spinData.count >= MAX_SPINS){
+      updateSpinStatus();
+      return;
+    }
+
+    spinning = true;
+    spinBtn.disabled = true;
+    resultEl.textContent = "SPINNING...";
+
+    // spin to a random final angle (result derived from pointer landing)
+    const extraSpins = 16 + Math.floor(Math.random()*6);
+    const finalDeg = currentDeg + extraSpins*360 + Math.random()*360;
+
+    const anim = wheelWrap.animate(
+      [
+        { transform: `rotate(${currentDeg}deg)` },
+        { transform: `rotate(${finalDeg}deg)` }
+      ],
+      { duration: SPIN_TIME_MS, easing: "cubic-bezier(.08,.7,.06,1)", fill: "forwards" }
+    );
+
+    anim.onfinish = () => {
+      currentDeg = ((finalDeg % 360) + 360) % 360;
+
+      const idx = getLandedIndex();
+      const prize = ITEMS[idx]?.t || ITEMS[0].t;
+
+      fireworksBoom(240);
+
+      // consume a spin
+      spinData.count++;
+      saveSpinData();
+
+      spinning = false;
+
+      resultEl.textContent = `🎊 CONGRATULATIONS ${playerName.toUpperCase()}! YOU GOT: ${prize}`;
+      setTimeout(updateSpinStatus, 1200);
+    };
+
+    anim.oncancel = () => {
+      spinning = false;
+      updateSpinStatus();
+      resultEl.textContent = "SPIN FAILED — TRY AGAIN";
+    };
+  }
+
+  function startWithName(){
+    const n = nameInput.value.trim();
+    if(!n) return;
+    playerName = n.slice(0,18);
+
+    nameModal.style.display = "none";
+    drawWheel();
+
+    loadSpinData();
+    updateSpinStatus();
+  }
+
+  // events
+  spinBtn.addEventListener("click", spin);
+  spinBtn.addEventListener("touchstart", (e)=>{ e.preventDefault(); spin(); }, {passive:false});
+
+  nameGo.addEventListener("click", startWithName);
+  nameGo.addEventListener("touchstart", (e)=>{ e.preventDefault(); startWithName(); }, {passive:false});
+  nameInput.addEventListener("keydown", (e)=>{ if(e.key==="Enter") startWithName(); });
+
+  // init
+  drawWheel();
+  nameModal.style.display = "flex";
+});
+</script>
+
+</body>
+</html>
